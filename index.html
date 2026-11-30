@@ -390,7 +390,7 @@
 
     html.notes-beside .note-peek { display: flex; }
     html.notes-beside .counter-layout {
-      grid-template-rows: minmax(0, 1fr) minmax(64px, 0.55fr) auto auto;
+      grid-template-rows: auto minmax(64px, 1fr) auto auto;
       grid-template-areas: "notes card" "notes plus" "notes minus" "notes mini";
     }
     /* repeats + timer both hidden: drop the empty grid row so there's no leftover gap */
@@ -399,7 +399,7 @@
       grid-template-areas: "card plus" "card minus";
     }
     html.hide-timer.hide-repeats.notes-beside .counter-layout {
-      grid-template-rows: minmax(0, 1fr) minmax(64px, 0.7fr) auto;
+      grid-template-rows: auto minmax(64px, 1fr) auto;
       grid-template-areas: "notes card" "notes plus" "notes minus";
     }
     html.notes-beside .counter-card { padding: 10px 14px; }
@@ -447,6 +447,35 @@
     .tabbar button svg { width: 25px; height: 25px; }
     .tabbar .tl { display: none; }
     .toast { bottom: calc(env(safe-area-inset-bottom) + 18px); }
+  }
+  /* pattern beside the counter on a not-very-tall wide screen (Duo sideways): tighter row card */
+  @media (min-width: 600px) and (max-height: 700px) {
+    html.notes-beside .counter-card { padding: 8px 12px; }
+    html.notes-beside .row-num { font-size: clamp(44px, 10vh, 90px); margin: 0; }
+    html.notes-beside .goal-line { font-size: 14px; min-height: 0; }
+    html.notes-beside .progress { margin-top: 6px; }
+    html.notes-beside .now-line, html.notes-beside .reminder { margin-top: 6px; padding: 6px 10px; }
+    html.notes-beside .now-text { font-size: 15px; -webkit-line-clamp: 2; }
+    html.notes-beside .reminder { font-size: 13px; }
+    html.notes-beside .reminder .next { font-size: 12px; margin-top: 0; }
+    html.notes-beside .mini { padding: 8px 10px; gap: 3px; }
+    html.notes-beside .mini .val { font-size: 22px; }
+    html.notes-beside .mini .hint { display: none; }
+    html.notes-beside .mini .btns button { height: 34px; }
+    html.notes-beside .pill { height: 42px; }
+  }
+  @media (min-width: 600px) and (max-height: 450px) {
+    html.notes-beside .reminder.show { display: none; }
+    html.notes-beside .now-text { -webkit-line-clamp: 1; }
+    html.notes-beside .counter-card .label { display: none; }
+  }
+  /* Unfolded iPhone Duo sideways (and iPads): the right-edge safe area is only there for
+     the clock at the top, so the vertically centered rail can sit in it. Use the full
+     width instead of leaving that strip empty. Phones sideways (height under 500) keep
+     the inset, since their camera cutout is in the middle of that edge. */
+  @media (min-width: 600px) and (orientation: landscape) and (min-height: 500px) {
+    :root { --rail-gap: 10px; }
+    .view { max-width: none; }
   }
 
   /* short phones (iPhone SE etc.) */
