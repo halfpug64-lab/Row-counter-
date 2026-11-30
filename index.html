@@ -473,7 +473,10 @@
      the clock at the top, so the vertically centered rail can sit in it. Use the full
      width instead of leaving that strip empty. Phones sideways (height under 500) keep
      the inset, since their camera cutout is in the middle of that edge. */
-  @media (min-width: 600px) and (orientation: landscape) and (min-height: 500px) {
+  /* ...and the folded Duo's outer screen (450-599pt wide, upright), where the clock also
+     sits at the top of the right edge strip. */
+  @media (min-width: 600px) and (orientation: landscape) and (min-height: 500px),
+         (min-width: 450px) and (max-width: 599px) and (orientation: portrait) {
     :root { --rail-gap: 10px; }
     .view { max-width: none; }
   }
