@@ -303,8 +303,9 @@
     transform: translateX(calc(var(--i, 0) * 100%));
     transition: transform .38s cubic-bezier(.3, 1.35, .5, 1);
   }
+  .tabbar .lens { z-index: 0; }
   .tabbar button {
-    position: relative; z-index: 1; border-radius: 999px;
+    position: relative; z-index: 2; border-radius: 999px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     color: var(--muted); font-size: 10.5px; font-weight: 600;
     transition: color .2s, transform .15s;
@@ -317,11 +318,13 @@
   /* press-and-drag on the tab bar: the glass bubble follows your finger and magnifies
      what's under it; let go to switch tabs (like Instagram's bar on iPhone Duo) */
   .tabbar.scrubbing .lens {
-    transition: transform .07s linear;
-    background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12)), var(--lens);
+    transition: none;                          /* stick to the finger, no lag */
+    /* clear glass: bright rim + soft shadow, see-through middle so the icon stays visible */
+    background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.04) 60%, rgba(255,255,255,.10)), var(--lens);
     box-shadow:
-      inset 0 1px 1px rgba(255,255,255,.9), inset 0 -2px 3px rgba(0,0,0,.08),
-      0 6px 18px rgba(0,0,0,.18), 0 0 0 1px rgba(255,255,255,.35);
+      inset 0 1.5px 0 rgba(255,255,255,.75), inset 0 -1px 1px rgba(255,255,255,.25),
+      inset 0 0 0 1px rgba(255,255,255,.28),
+      0 8px 22px rgba(0,0,0,.22);
     will-change: transform;
   }
   .tabbar.scrubbing button { transition: color .15s, transform .18s cubic-bezier(.3,1.5,.5,1); }
@@ -985,7 +988,9 @@
       const max = size * (buttons.length - 1);
       const clamped = Math.max(0, Math.min(max, pos));
       lens.style.transform = rail ? `translateY(${clamped}px) scale(1.1, 1.06)` : `translateX(${clamped}px) scale(1.06, 1.1)`;
-      const idx = Math.round(clamped / size);
+      // switch tabs only once you're clearly past the halfway line, so it doesn't flicker on the edge
+      let idx = Math.round(clamped / size);
+      if (hoverIdx >= 0 && idx !== hoverIdx && Math.abs(clamped / size - hoverIdx) < 0.62) idx = hoverIdx;
       if (idx !== hoverIdx) {
         hoverIdx = idx;
         buttons.forEach((b, i) => b.classList.toggle('hover', i === idx));
@@ -1047,11 +1052,13 @@
       clearTimeout(holdTimer);
       holdTimer = setTimeout(begin, 220);        // a quick tap stays a normal tap
     }, { passive: true });
+    let frame = 0;
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (active && lastPt) place(lastPt); }); };
     nav.addEventListener('touchmove', e => {
       const t = e.touches[0]; if (!t) return;
       lastPt = pt(t);
       if (!active && Math.hypot(t.clientX - startX, t.clientY - startY) > 8) { clearTimeout(holdTimer); begin(); }
-      if (active) { e.preventDefault(); place(lastPt); }
+      if (active) { e.preventDefault(); schedule(); }
     }, { passive: false });
     nav.addEventListener('touchend', e => {
       clearTimeout(holdTimer);
