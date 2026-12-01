@@ -977,6 +977,7 @@
       geo = { rail, top: navBox.top, left: navBox.left, size: rail ? first.height : first.width };
     }
     function place(pt) {
+      if (!active) return;                       // never move the bubble once you've let go
       if (!geo) measure();
       const { rail, size } = geo;
       const navBox = { top: geo.top, left: geo.left };
@@ -1001,6 +1002,21 @@
       if (pointerId !== null) { try { nav.setPointerCapture(pointerId); } catch (err) {} }
       if (lastPt) place(lastPt);
     }
+    // put the bar back to normal no matter what state it's in
+    function reset() {
+      clearTimeout(holdTimer);
+      active = false; hoverIdx = -1; geo = null; pointerId = null;
+      bar.classList.remove('scrubbing');
+      buttons.forEach(b => b.classList.remove('hover'));
+      lens.style.transform = '';
+    }
+    // safety nets: switching apps, the screen locking, or touching anywhere else
+    document.addEventListener('visibilitychange', reset);
+    window.addEventListener('blur', reset);
+    window.addEventListener('pageshow', reset);
+    document.addEventListener('touchstart', e => { if (!nav.contains(e.target) && (active || lens.style.transform)) reset(); }, { passive: true });
+    document.addEventListener('pointerdown', e => { if (!nav.contains(e.target) && (active || lens.style.transform)) reset(); });
+
     function finish(commit) {
       clearTimeout(holdTimer);
       if (pointerId !== null) { try { nav.releasePointerCapture(pointerId); } catch (e) {} }
