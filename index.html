@@ -310,7 +310,9 @@
     transition: color .2s, transform .15s;
   }
   .tabbar button:active { transform: scale(.92); }
-  .tabbar nav { touch-action: none; -webkit-user-select: none; user-select: none; }
+  .tabbar, .tabbar nav, .tabbar button, .tabbar .haptic-hit {
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
 
   /* press-and-drag on the tab bar: the glass bubble follows your finger and magnifies
      what's under it; let go to switch tabs (like Instagram's bar on iPhone Duo) */
@@ -1011,11 +1013,37 @@
         showTab(pick.dataset.tab);
       }
     }
+    // iPhone/iPad/Android: touch events. Safari keeps sending touchmove to the element the
+    // finger started on, and preventDefault stops it from scrolling or selecting.
+    const pt = t => ({ x: t.clientX, y: t.clientY });
+    let touchMode = false;
+    nav.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) { finish(false); return; }
+      touchMode = true;
+      const t = e.touches[0];
+      startX = t.clientX; startY = t.clientY; lastPt = pt(t);
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(begin, 220);        // a quick tap stays a normal tap
+    }, { passive: true });
+    nav.addEventListener('touchmove', e => {
+      const t = e.touches[0]; if (!t) return;
+      lastPt = pt(t);
+      if (!active && Math.hypot(t.clientX - startX, t.clientY - startY) > 8) { clearTimeout(holdTimer); begin(); }
+      if (active) { e.preventDefault(); place(lastPt); }
+    }, { passive: false });
+    nav.addEventListener('touchend', e => {
+      clearTimeout(holdTimer);
+      if (active) { e.preventDefault(); finish(true); }   // preventDefault: no extra "click" afterwards
+    }, { passive: false });
+    nav.addEventListener('touchcancel', () => { clearTimeout(holdTimer); if (active) finish(true); });
+
+    // mouse / trackpad / pen (and anything without touch events)
     nav.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch' || touchMode) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       pointerId = e.pointerId; startX = e.clientX; startY = e.clientY;
       lastPt = { x: e.clientX, y: e.clientY };
-      holdTimer = setTimeout(begin, 220);        // a quick tap stays a normal tap
+      holdTimer = setTimeout(begin, 220);
     });
     nav.addEventListener('pointermove', e => {
       if (e.pointerId !== pointerId) return;
@@ -1023,9 +1051,8 @@
       if (!active && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) { clearTimeout(holdTimer); begin(); }
       if (active) place(lastPt);
     });
-    nav.addEventListener('pointerup', e => { if (e.pointerId === pointerId) finish(true); });
-    nav.addEventListener('pointercancel', () => finish(false));
-    nav.addEventListener('lostpointercapture', () => { if (active) finish(true); });
+    nav.addEventListener('pointerup', e => { if (e.pointerId === pointerId) { clearTimeout(holdTimer); finish(true); } });
+    nav.addEventListener('pointercancel', e => { if (e.pointerId === pointerId) finish(false); });
     nav.addEventListener('contextmenu', e => e.preventDefault());  // no long-press menu on the icons
   })();
   $('switchBtn').addEventListener('click', () => { buzz('light'); showTab('projects'); });
