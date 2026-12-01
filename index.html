@@ -310,6 +310,24 @@
     transition: color .2s, transform .15s;
   }
   .tabbar button:active { transform: scale(.92); }
+  .tabbar nav { touch-action: none; -webkit-user-select: none; user-select: none; }
+
+  /* press-and-drag on the tab bar: the glass bubble follows your finger and magnifies
+     what's under it; let go to switch tabs (like Instagram's bar on iPhone Duo) */
+  .tabbar.scrubbing .lens {
+    transition: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12)), var(--lens);
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,.9), inset 0 -2px 3px rgba(0,0,0,.08),
+      0 6px 18px rgba(0,0,0,.18), 0 0 0 1px rgba(255,255,255,.35);
+    -webkit-backdrop-filter: blur(2px) saturate(220%); backdrop-filter: blur(2px) saturate(220%);
+  }
+  .tabbar.scrubbing nav { transition: width .28s cubic-bezier(.3,1.3,.5,1), grid-template-rows .28s cubic-bezier(.3,1.3,.5,1), transform .28s cubic-bezier(.3,1.3,.5,1); }
+  .tabbar:not(.rail).scrubbing nav { transform: scale(1.04); }
+  .tabbar.scrubbing button { transition: color .15s, transform .18s cubic-bezier(.3,1.5,.5,1); }
+  .tabbar.scrubbing button:active { transform: none; }
+  .tabbar.scrubbing button.hover { transform: scale(1.22); color: var(--accent); }
+  .tabbar.scrubbing button.hover svg { stroke-width: 2.4; }
   .tabbar button svg { width: 24px; height: 24px; }
   .tabbar button.active { color: var(--accent); }
 
@@ -435,17 +453,25 @@
       left: auto; right: var(--rail-gap); bottom: auto;
       top: 50%; transform: translateY(-50%);
       width: var(--rail-w); max-width: none; margin: 0;
+      transition: width .3s cubic-bezier(.3,1.3,.5,1);
     }
+    .tabbar { --row-h: 54px; }
     .tabbar nav {
-      grid-template-columns: 1fr; grid-template-rows: repeat(4, 54px);
-      height: auto; width: var(--rail-w); padding: 5px;
+      grid-template-columns: 1fr; grid-template-rows: repeat(4, var(--row-h));
+      height: auto; width: var(--rail-w); padding: 5px; margin-left: auto;
+      transition: width .3s cubic-bezier(.3,1.3,.5,1), grid-template-rows .3s cubic-bezier(.3,1.3,.5,1);
     }
     .tabbar .lens {
-      top: 5px; left: 5px; right: 5px; bottom: auto; width: auto; height: 54px;
+      top: 5px; left: 5px; right: 5px; bottom: auto; width: auto; height: var(--row-h);
       transform: translateY(calc(var(--i, 0) * 100%));
     }
     .tabbar button svg { width: 25px; height: 25px; }
     .tabbar .tl { display: none; }
+    /* holding the rail: it grows toward the screen and shows the tab names */
+    .tabbar.scrubbing { --row-h: 64px; width: 86px; }
+    .tabbar.scrubbing nav { width: 86px; }
+    .tabbar.scrubbing .tl { display: block; animation: tl-in .2s ease-out; }
+    @keyframes tl-in { from { opacity: 0; transform: translateY(-3px); } }
     .toast { bottom: calc(env(safe-area-inset-bottom) + 18px); }
   }
   /* pattern beside the counter on a not-very-tall wide screen (Duo sideways): tighter row card */
@@ -922,7 +948,86 @@
     window.scrollTo(0, 0);
     save(); render();
   }
-  document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => { if (state.tab !== b.dataset.tab) buzz('light'); showTab(b.dataset.tab); }));
+  let scrubJustEnded = false;
+  document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => {
+    if (scrubJustEnded) return;               // a press-and-drag already picked the tab
+    if (state.tab !== b.dataset.tab) buzz('light');
+    showTab(b.dataset.tab);
+  }));
+
+  /* Press-and-drag on the tab bar. Hold for a moment (or start sliding) and the bar
+     expands, the glass bubble follows your finger, and letting go opens that tab. */
+  (() => {
+    const bar = document.querySelector('.tabbar');
+    const nav = bar.querySelector('nav');
+    const lens = nav.querySelector('.lens');
+    const buttons = [...nav.querySelectorAll('button')];
+    let pointerId = null, startX = 0, startY = 0, holdTimer = null, active = false, hoverIdx = -1, lastPt = null;
+    const isRail = () => getComputedStyle(nav).gridTemplateColumns.split(' ').length === 1;
+
+    function place(pt) {
+      const rail = isRail();
+      const navBox = nav.getBoundingClientRect();
+      const first = buttons[0].getBoundingClientRect();
+      const size = rail ? first.height : first.width;
+      const pos = rail ? pt.y - navBox.top - 5 - size / 2 : pt.x - navBox.left - 5 - size / 2;
+      const max = size * (buttons.length - 1);
+      const clamped = Math.max(0, Math.min(max, pos));
+      lens.style.transform = rail ? `translateY(${clamped}px) scale(1.1, 1.06)` : `translateX(${clamped}px) scale(1.06, 1.1)`;
+      const idx = Math.round(clamped / size);
+      if (idx !== hoverIdx) {
+        hoverIdx = idx;
+        buttons.forEach((b, i) => b.classList.toggle('hover', i === idx));
+        if (canVibrate && state.vibrate) navigator.vibrate(6);   // tick as you pass each tab (Android)
+      }
+    }
+    function begin() {
+      if (active) return;
+      active = true;
+      bar.classList.toggle('rail', isRail());
+      bar.classList.add('scrubbing');
+      // only grab the finger once it's a hold/drag, so a quick tap stays a normal click
+      if (pointerId !== null) { try { nav.setPointerCapture(pointerId); } catch (err) {} }
+      // the rail grows on the next frame, so re-place the bubble once it has
+      requestAnimationFrame(() => lastPt && place(lastPt));
+      setTimeout(() => lastPt && active && place(lastPt), 300);
+      if (lastPt) place(lastPt);
+    }
+    function finish(commit) {
+      clearTimeout(holdTimer);
+      if (pointerId !== null) { try { nav.releasePointerCapture(pointerId); } catch (e) {} }
+      pointerId = null;
+      if (!active) return;
+      active = false;
+      const pick = buttons[hoverIdx];
+      buttons.forEach(b => b.classList.remove('hover'));
+      bar.classList.remove('scrubbing');
+      lens.style.transform = '';                 // spring back to the tab's slot
+      hoverIdx = -1;
+      scrubJustEnded = true;
+      setTimeout(() => { scrubJustEnded = false; }, 350);
+      if (commit && pick) {
+        if (state.tab !== pick.dataset.tab) buzz('light');
+        showTab(pick.dataset.tab);
+      }
+    }
+    nav.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pointerId = e.pointerId; startX = e.clientX; startY = e.clientY;
+      lastPt = { x: e.clientX, y: e.clientY };
+      holdTimer = setTimeout(begin, 220);        // a quick tap stays a normal tap
+    });
+    nav.addEventListener('pointermove', e => {
+      if (e.pointerId !== pointerId) return;
+      lastPt = { x: e.clientX, y: e.clientY };
+      if (!active && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) { clearTimeout(holdTimer); begin(); }
+      if (active) place(lastPt);
+    });
+    nav.addEventListener('pointerup', e => { if (e.pointerId === pointerId) finish(true); });
+    nav.addEventListener('pointercancel', () => finish(false));
+    nav.addEventListener('lostpointercapture', () => { if (active) finish(true); });
+    nav.addEventListener('contextmenu', e => e.preventDefault());  // no long-press menu on the icons
+  })();
   $('switchBtn').addEventListener('click', () => { buzz('light'); showTab('projects'); });
 
   /* ---------- render ---------- */
