@@ -1036,7 +1036,8 @@
       scrubJustEnded = true;
       setTimeout(() => { scrubJustEnded = false; }, 350);
       if (commit && pick) {
-        if (state.tab !== pick.dataset.tab) buzz('light');
+        // haptic when you let go on a tab (Android; iPhone gets it from the tap below when possible)
+        if (canVibrate && state.vibrate) navigator.vibrate(22);
         showTab(pick.dataset.tab);
       }
     }
@@ -1062,7 +1063,13 @@
     }, { passive: false });
     nav.addEventListener('touchend', e => {
       clearTimeout(holdTimer);
-      if (active) { e.preventDefault(); finish(true); }   // preventDefault: no extra "click" afterwards
+      if (!active) return;
+      // Held still and let go on the same tab: let Safari's normal tap go through. On iPhone that
+      // tap lands on the tab's hidden haptic switch, which is the only way to get a haptic there.
+      // The tab click handler ignores it (scrubJustEnded), so it doesn't switch twice.
+      const moved = lastPt && Math.hypot(lastPt.x - startX, lastPt.y - startY) > 10;
+      if (moved) e.preventDefault();             // slid to another tab: no stray tap on the first one
+      finish(true);
     }, { passive: false });
     nav.addEventListener('touchcancel', () => { clearTimeout(holdTimer); if (active) finish(true); });
 
