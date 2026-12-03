@@ -678,7 +678,7 @@
   <div class="top">
     <div class="titles">
       <div class="eyebrow" id="settingsFor">My project</div>
-      <h1>Settings</h1>
+      <h1 id="settingsTitle">Settings</h1>
     </div>
   </div>
 
@@ -1537,6 +1537,33 @@
   const syncHapticSetting = () => document.documentElement.classList.toggle('no-haptics', !state.vibrate);
   syncHapticSetting();
   $('vibrateToggle').addEventListener('change', syncHapticSetting);
+
+  /* Screen info (troubleshooting): tap the "Settings" title. Shows what iOS reports about the
+     screen, the safe areas (clock/camera strips) and which layout rules are active. */
+  $('settingsTitle').addEventListener('click', () => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.append(probe);
+    const cs = getComputedStyle(probe);
+    const ins = ['Top', 'Right', 'Bottom', 'Left'].map(k => k[0] + Math.round(parseFloat(cs['padding' + k]))).join(' ');
+    probe.remove();
+    const mq = q => matchMedia(q).matches ? 'yes' : 'no';
+    const navEl = document.querySelector('.tabbar nav'), nav = navEl.getBoundingClientRect();
+    const meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    alert([
+      'Screen info',
+      `Window: ${innerWidth} × ${innerHeight}`,
+      `Screen: ${screen.width} × ${screen.height} @${devicePixelRatio}x`,
+      `Safe areas: ${ins}`,
+      `Home screen app: ${navigator.standalone ? 'yes' : 'no'} (${mq('(display-mode: standalone)')})`,
+      `Status bar style: ${meta ? meta.content : 'none'}`,
+      `Dark mode: ${mq('(prefers-color-scheme: dark)')}`,
+      `Landscape: ${mq('(orientation: landscape)')}`,
+      `Side bar: ${getComputedStyle(navEl).gridTemplateColumns.split(' ').length === 1 ? 'yes' : 'no'}, ${Math.round(innerWidth - nav.right)}pt from right edge`,
+      `Edge rule: ${getComputedStyle(document.documentElement).getPropertyValue('--rail-gap').trim() || 'none'}`,
+      'Version: 31'
+    ].join('\n'));
+  });
 
   showTab(['counter', 'projects', 'notes', 'settings'].includes(state.tab) ? state.tab : 'counter');
   updateWake();
