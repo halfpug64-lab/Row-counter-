@@ -11,7 +11,13 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- Home screen app: in dark mode, let the app draw under the clock/battery area (full screen,
+     iOS shows the clock in white). In light mode keep the normal bar, since white icons on the
+     light background would be unreadable. Written during page load so iOS sees it at launch. -->
+<script>
+  document.write('<meta name="apple-mobile-web-app-status-bar-style" content="' +
+    (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'black-translucent' : 'default') + '">');
+</script>
 <meta name="apple-mobile-web-app-title" content="Row Counter">
 <style>
   :root {
